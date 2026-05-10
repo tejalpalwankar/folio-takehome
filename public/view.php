@@ -27,6 +27,22 @@ if (!$doc) {
     exit;
 }
 
+// Scheduled-publishing gate: show a holding page until publish_at has passed
+if (!is_document_live($doc)) {
+    render_header('Not yet available');
+    ?>
+    <div class="centered-message">
+        <h1><?= h($doc['title']) ?></h1>
+        <p>This document isn&rsquo;t available yet.</p>
+        <p class="publish-hint">
+            Available <?= h(date('F j, Y \a\t g:i A', strtotime($doc['publish_at']))) ?>
+        </p>
+    </div>
+    <?php
+    render_footer();
+    exit;
+}
+
 render_header($doc['title']);
 ?>
 

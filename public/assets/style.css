@@ -332,3 +332,120 @@ table.data td.id {
     margin: 0;
     font-size: 0.95rem;
 }
+
+.publish-hint {
+    margin-top: 0.4rem !important;
+    font-style: italic;
+}
+
+/* Status badges */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+.badge-live {
+    background: var(--success-bg);
+    color: var(--success-text);
+}
+
+.badge-scheduled {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+}
+
+/* Card header with inline controls */
+.card-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.card-header-row .card-title {
+    margin-bottom: 0;
+}
+
+/* Inline search form */
+.search-form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.search-input {
+    padding: 0.4rem 0.65rem;
+    font: inherit;
+    font-size: 0.88rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    width: 220px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+}
+
+.btn-sm {
+    padding: 0.35rem 0.85rem;
+    font-size: 0.85rem;
+}
+
+.search-meta {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    margin: -0.25rem 0 0.75rem;
+}
+
+/* Document title + badge row in the table */
+.doc-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.15rem;
+}
+
+.doc-slug {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+/* Muted table cells */
+.col-muted {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+/* Optional label hint */
+.label-hint {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    margin-left: 0.25rem;
+}
+
+/* Inline code (outside banner context) */
+.inline-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85em;
+    background: #f1f3f5;
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+}

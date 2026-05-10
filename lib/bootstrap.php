@@ -2,6 +2,12 @@
 
 date_default_timezone_set('America/Chicago');
 
+// Start session before any output so csrf_token() never triggers
+// "headers already sent". CLI (seed, tests) is skipped automatically.
+if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 function db(): PDO {
     static $pdo = null;
     if ($pdo === null) {
@@ -91,9 +97,6 @@ function is_document_live(array $doc): bool {
 
 function csrf_token(): string {
     if (PHP_SAPI === 'cli') return '';
-    if (session_status() === PHP_SESSION_NONE) {
-        session_start();
-    }
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = random_token(32);
     }

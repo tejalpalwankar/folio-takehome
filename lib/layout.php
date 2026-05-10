@@ -1,6 +1,7 @@
 <?php
 
-function render_header(string $title, ?array $staff = null): void {
+function render_header(string $title, ?array $staff = null, string $body_class = ''): void {
+    $main_class = $body_class !== '' ? 'container ' . $body_class : 'container';
     ?>
 <!doctype html>
 <html lang="en">
@@ -18,11 +19,15 @@ function render_header(string $title, ?array $staff = null): void {
             Folio
         </a>
         <?php if ($staff): ?>
-            <span class="nav-user"><strong><?= h($staff['name']) ?></strong> · <?= h($staff['email']) ?></span>
+            <span class="nav-user">
+                <strong><?= h($staff['name']) ?></strong>
+                <span class="nav-sep">&middot;</span>
+                <?= h($staff['email']) ?>
+            </span>
         <?php endif ?>
     </div>
 </nav>
-<main class="container">
+<main class="<?= $main_class ?>">
     <?php
 }
 

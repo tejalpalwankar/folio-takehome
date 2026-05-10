@@ -7,6 +7,7 @@ $staff = current_staff();
 $error = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     $title      = trim($_POST['title'] ?? '');
     $body       = trim($_POST['body'] ?? '');
     $raw_pub    = trim($_POST['publish_at'] ?? '');
@@ -85,6 +86,7 @@ render_header('Admin', $staff);
 <section class="card">
     <h2 class="card-title">New document</h2>
     <form method="post">
+        <?= csrf_field() ?>
         <div class="form-field">
             <label for="title">Title</label>
             <input type="text" id="title" name="title" required

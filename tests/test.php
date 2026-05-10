@@ -11,13 +11,22 @@ if ($rc !== 0) {
 $pass = 0;
 $fail = 0;
 
+/**
+ * Each test runs inside a transaction that is always rolled back,
+ * so tests are fully isolated: inserts in one test never bleed into the next.
+ */
 function test(string $name, callable $fn): void {
     global $pass, $fail;
+    db()->beginTransaction();
     try {
         $fn();
+        db()->rollBack();
         echo "  [ok] {$name}\n";
         $pass++;
     } catch (Throwable $e) {
+        if (db()->inTransaction()) {
+            db()->rollBack();
+        }
         echo "  [FAIL] {$name}: " . $e->getMessage() . "\n";
         $fail++;
     }
@@ -120,18 +129,24 @@ test('publish_at is stored and retrieved correctly', function () {
     assert_equals($target, $row['publish_at'], 'publish_at round-trip mismatch');
 });
 
-test('scheduled doc share creates audit log entry', function () {
+// Renamed from the misleading "scheduled doc share creates audit log entry":
+// this test verifies the audit_log() helper correctly stores publish_at in the
+// JSON details field. HTTP-layer coverage (that admin.php calls it) requires a
+// separate integration test or manual verification.
+test('audit_log helper stores publish_at and slug in details JSON', function () {
     $future = date('Y-m-d H:i:s', strtotime('+2 hours'));
-    $stmt   = db()->prepare('
+    $slug   = 'audit-sched-test4';
+
+    $stmt = db()->prepare('
         INSERT INTO documents (title, body, created_by, slug, publish_at)
         VALUES (?, ?, 1, ?, ?)
     ');
-    $stmt->execute(['Audit Scheduled Doc', 'body', 'audit-sched-test4', $future]);
+    $stmt->execute(['Audit Scheduled Doc', 'body', $slug, $future]);
     $docId = (int) db()->lastInsertId();
 
     audit_log('create', 'document', $docId, [
         'title'      => 'Audit Scheduled Doc',
-        'slug'       => 'audit-sched-test4',
+        'slug'       => $slug,
         'publish_at' => $future,
     ]);
 
@@ -145,6 +160,7 @@ test('scheduled doc share creates audit log entry', function () {
     assert_true($row !== false, 'audit log entry not found');
     $details = json_decode($row['details'], true);
     assert_equals($future, $details['publish_at'] ?? null, 'publish_at not in audit details');
+    assert_equals($slug,   $details['slug']       ?? null, 'slug not in audit details');
 });
 
 // ----------------------------------------------------------------
@@ -164,7 +180,6 @@ test('seeded document has a slug', function () {
 
 test('generated slug matches expected format', function () {
     $slug = create_document_slug('My Test Document');
-    // format: lowercase-alphanumeric-words-XXXX (4-char suffix)
     assert_true(
         preg_match('/^[a-z0-9][a-z0-9-]*-[a-z0-9]{4}$/', $slug) === 1,
         'slug format invalid: ' . $slug
@@ -179,23 +194,38 @@ test('slug derives from document title', function () {
     );
 });
 
+test('long title is truncated at a word boundary not mid-character', function () {
+    // 50-char title with clear word boundaries
+    $slug = create_document_slug('This Is A Very Long Document Title That Exceeds Our Limit');
+    $base = substr($slug, 0, strrpos($slug, '-'));  // strip 4-char suffix
+    assert_true(
+        !str_ends_with($base, '-'),
+        'slug base should not end with a hyphen after truncation: ' . $base
+    );
+    assert_true(
+        strlen($base) <= 40,
+        'slug base exceeds 40 chars: ' . $base
+    );
+});
+
 test('slug is unique — two identical titles get different slugs', function () {
     $slug1 = create_document_slug('Duplicate Title');
-    // Insert the first slug to force a collision check for the second
-    $stmt = db()->prepare('
+    $stmt  = db()->prepare('
         INSERT INTO documents (title, body, created_by, slug)
         VALUES (?, ?, 1, ?)
     ');
     $stmt->execute(['Duplicate Title', 'body', $slug1]);
 
     $slug2 = create_document_slug('Duplicate Title');
+    // slug1 is in the DB (uncommitted but visible within same transaction),
+    // so create_document_slug is guaranteed to return a different slug
     assert_true($slug1 !== $slug2, 'expected different slugs for duplicate titles');
 });
 
 test('document can be found by slug', function () {
     $stmt = db()->prepare('SELECT slug FROM documents WHERE title = ?');
     $stmt->execute(['Welcome Packet']);
-    $doc = $stmt->fetch();
+    $doc  = $stmt->fetch();
     $slug = $doc['slug'];
 
     $stmt = db()->prepare('SELECT title FROM documents WHERE slug = ?');
@@ -238,7 +268,7 @@ test('search is case-insensitive for ASCII titles', function () {
     $stmt->execute(['%packet%']);
     $results = $stmt->fetchAll();
 
-    assert_true(count($results) > 0, 'lowercase search "packet" should match "Welcome Packet"');
+    assert_true(count($results) > 0, 'lowercase "packet" should match "Welcome Packet"');
 });
 
 test('search returns no results for non-matching query', function () {
@@ -251,13 +281,22 @@ test('search returns no results for non-matching query', function () {
     assert_equals(0, count($results), 'expected empty result for non-matching query');
 });
 
-test('empty search returns all documents', function () {
-    $all = db()->query('SELECT id FROM documents')->fetchAll();
-    $stmt = db()->prepare('SELECT id FROM documents WHERE title LIKE ?');
-    $stmt->execute(['%%']);
-    $searched = $stmt->fetchAll();
+// Fixed: previous version used LIKE '%' which tested raw SQL behaviour, not the
+// admin.php code path. The else-branch in admin.php runs a plain query with no
+// LIKE clause at all — this mirrors that exact query.
+test('full document list returns all documents when no search is active', function () {
+    $docs = db()->query('
+        SELECT d.*, s.name AS creator_name
+        FROM documents d
+        JOIN staff s ON s.id = d.created_by
+        ORDER BY d.created_at DESC
+    ')->fetchAll();
 
-    assert_equals(count($all), count($searched), 'empty LIKE should match all documents');
+    assert_true(count($docs) > 0, 'expected seeded documents to exist');
+    $titles = array_column($docs, 'title');
+    assert_true(in_array('Welcome Packet', $titles, true), '"Welcome Packet" missing from full list');
+    // Because tests are transaction-isolated, this count equals exactly the seeded rows
+    assert_equals(1, count($docs), 'expected exactly 1 seeded document');
 });
 
 // ----------------------------------------------------------------

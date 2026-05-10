@@ -31,6 +31,7 @@ $error         = null;
 $created_token = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
     $email = trim($_POST['email'] ?? '');
     if ($email === '') {
         $error = 'Recipient email is required.';
@@ -89,6 +90,7 @@ render_header('Share · ' . $doc['title'], $staff);
 <section class="card">
     <h2 class="card-title">Create share link</h2>
     <form method="post">
+        <?= csrf_field() ?>
         <div class="form-field">
             <label for="email">Recipient email</label>
             <input type="email" id="email" name="email" required>
